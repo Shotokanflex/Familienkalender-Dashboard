@@ -9,6 +9,8 @@ Läuft ohne Claude: die App liegt auf GitHub Pages, Anmeldung und Daten liegen i
 - Monatsansicht mit Kategorien (Familie, Freizeit, Sport, Arzt, Geburtstag, Arbeit …) in eigenen Farben, Filter nach Kategorie und Person
 - Termine mit Uhrzeit oder ganztägig, Wiederholung (wöchentlich, 14-täglich, monatlich, jährlich), Notiz, Rückgängig beim Löschen
 - „Aus Nachricht“: Text aus WhatsApp oder Mail einfügen, die App erkennt Datum, Uhrzeit und Art. Auf Android auch über Teilen → Kalender
+- Seite „Persönlich“: private Termine (nur für dich sichtbar), Aufgaben, Notizen und Ziele
+- Wetter auf der Übersicht (Open-Meteo, ohne Anmeldung), Ort in den Einstellungen
 - Ziele: Training pro Woche (zählt Termine einer Kategorie) und Messwerte wie Gewicht mit Verlauf. Ziele sind privat je Person
 - Küchen-Modus: Vollbild, große Uhr, Bildschirm bleibt an, dimmt nach einer einstellbaren Zeit, geht nach 2 Minuten ohne Bedienung zurück zur Übersicht
 - Funktioniert offline; Änderungen werden übertragen, sobald wieder Netz da ist

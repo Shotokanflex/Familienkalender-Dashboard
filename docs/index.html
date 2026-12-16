@@ -196,6 +196,45 @@ textarea{min-height:70px;resize:vertical}
 .authc .btn{background:rgba(255,255,255,.2);color:#fff;border-color:rgba(255,255,255,.4)}
 .authc .note{color:rgba(255,255,255,.85)}
 @media(prefers-reduced-motion:reduce){#bg div{transition:none}}
+
+/* ---------- Kalender im Glas-Look ---------- */
+body.photo .cal>.glass{padding:16px}
+body.photo .mh button{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.35);color:#fff}
+body.photo .dow div{color:rgba(255,255,255,.85)}
+body.photo .grid{border-color:rgba(255,255,255,.22);border-radius:12px;overflow:hidden}
+body.photo .day{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.18);color:#fff}
+body.photo .day:hover{background:rgba(255,255,255,.18)}
+body.photo .day.out{background:rgba(0,0,0,.14);color:rgba(255,255,255,.55)}
+body.photo .day.today .n{background:var(--acc);color:#14262b;text-shadow:none}
+body.photo .day .h{color:#ffd0b8}
+body.photo .ev{background:color-mix(in srgb,var(--c) 45%,rgba(255,255,255,.08))}
+body.photo .more{color:rgba(255,255,255,.8)}
+body.photo .search{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.35);color:#fff}
+body.photo .search::placeholder{color:rgba(255,255,255,.75)}
+.lock{font-size:12px;opacity:.85;margin-left:4px}
+/* ---------- Wetter ---------- */
+.wxnow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
+.wxnow svg{width:76px;height:76px}
+.wxt{font-size:46px;font-weight:800;line-height:1}
+.wxd{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:14px;text-align:center}
+.wxd div{background:rgba(255,255,255,.12);border-radius:14px;padding:8px 2px;font-size:14px}
+.wxd svg{width:34px;height:34px;display:block;margin:2px auto}
+.wxd b{display:block}
+.wxd small{opacity:.8}
+/* ---------- Persönlich ---------- */
+.todoadd{display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:8px;padding:0;margin-bottom:10px}
+.todoadd input{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.35);color:#fff}
+.todoadd input::placeholder{color:rgba(255,255,255,.75)}
+.todos{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.todos li{display:grid;grid-template-columns:44px minmax(0,1fr) 40px;gap:6px;align-items:center;background:rgba(255,255,255,.12);border-radius:12px;padding:2px 4px}
+.todos li.done span{text-decoration:line-through;opacity:.6}
+.todos button{min-height:44px;border:0;background:none;color:#fff;font-size:18px}
+.todos .ck{width:26px;height:26px;min-height:26px;border-radius:8px;border:2px solid rgba(255,255,255,.8);margin:auto;display:grid;place-items:center;font-size:15px;padding:0}
+.todos li.done .ck{background:var(--acc);border-color:var(--acc);color:#14262b}
+.notes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.notes button{text-align:left;border:0;border-radius:14px;padding:12px;background:rgba(255,255,255,.16);color:#fff;min-height:96px;display:flex;flex-direction:column;gap:4px;overflow:hidden}
+.notes b{font-size:16px}
+.notes span{font-size:14px;opacity:.85;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
 </style>
 </head>
 <body>
@@ -203,7 +242,7 @@ textarea{min-height:70px;resize:vertical}
 <header>
   <div class="bar">
     <h1><small>Familienkalender</small><span id="htitle">Übersicht</span></h1>
-    <nav class="tabs" aria-label="Ansicht"><a href="#uebersicht" id="tDash">Übersicht</a><a href="#kalender" id="tCal">Kalender</a></nav>
+    <nav class="tabs" aria-label="Ansicht"><a href="#uebersicht" id="tDash">Übersicht</a><a href="#kalender" id="tCal">Kalender</a><a href="#persoenlich" id="tMe">Persönlich</a></nav>
     <button class="hb" id="paste">Aus Nachricht</button>
     <button class="hb add" id="add">+ Termin</button>
   </div>
@@ -220,6 +259,7 @@ textarea{min-height:70px;resize:vertical}
       <section class="glass"><h3>Die nächsten 7 Tage</h3><div id="dWeek"></div></section>
     </div>
     <div class="col">
+      <section class="glass" id="cWx"><h3>Wetter <span class="note" id="wxPlace" style="margin-left:auto;font-weight:600"></span></h3><div id="dWx"></div></section>
       <section class="glass" id="cGoals"><h3>Meine Ziele <button id="addGoal">+ Ziel</button></h3><div id="dGoals"></div><p class="note" style="margin:10px 0 0">Ziele und Messwerte sieht nur du.</p></section>
       <section class="glass"><h3>Nächste Geburtstage</h3><div id="dBday"></div></section>
       <section class="glass"><h3>Dieser Monat nach Kategorie</h3><div id="dCats"></div></section>
@@ -229,19 +269,34 @@ textarea{min-height:70px;resize:vertical}
 
 <div class="wrap" id="vCal" hidden>
   <div class="cal">
-    <section aria-label="Monatsansicht">
+    <section class="glass" aria-label="Monatsansicht">
       <div class="mh"><h2 id="mon"></h2><button id="prev" aria-label="Voriger Monat">‹</button><button id="today" style="padding:0 12px">Heute</button><button id="next" aria-label="Nächster Monat">›</button></div>
       <div class="dow"><div>Mo</div><div>Di</div><div>Mi</div><div>Do</div><div>Fr</div><div>Sa</div><div>So</div></div>
       <div class="grid" id="grid"></div>
     </section>
-    <aside>
+    <aside class="glass">
       <h2 id="dayT">Heute</h2>
       <p class="sub" id="dayS"></p>
       <ul class="list" id="dayL"></ul>
-      <h3>Demnächst</h3>
+      <h3 style="margin-top:24px">Demnächst</h3>
       <input class="search" id="q" type="search" placeholder="Termine suchen" aria-label="Termine suchen">
       <ul class="list" id="upL"></ul>
     </aside>
+  </div>
+</div>
+
+<div class="wrap" id="vMe" hidden>
+  <div class="dash">
+    <div class="col">
+      <section class="glass"><h3>Meine privaten Termine <button data-addpriv="1">+ Termin</button></h3><ul class="list" id="meEv"></ul><p class="note" style="margin:10px 0 0">Nur du siehst diese Termine, auch im gemeinsamen Kalender.</p></section>
+      <section class="glass"><h3>Aufgaben</h3>
+        <form id="tdF" class="todoadd"><input id="tdIn" maxlength="200" placeholder="Neue Aufgabe, z. B. Geschenk für Oma kaufen" aria-label="Neue Aufgabe"><button class="btn pri" type="submit">+</button></form>
+        <ul class="todos" id="meTodo"></ul></section>
+    </div>
+    <div class="col">
+      <section class="glass"><h3>Notizen <button id="addNote">+ Notiz</button></h3><div class="notes" id="meNotes"></div></section>
+      <section class="glass"><h3>Meine Ziele</h3><div id="meGoals"></div></section>
+    </div>
   </div>
 </div>
 
@@ -266,6 +321,7 @@ textarea{min-height:70px;resize:vertical}
       <option value="">Nie</option><option value="w">Jede Woche</option><option value="2w">Alle 2 Wochen</option><option value="m">Jeden Monat</option><option value="y">Jedes Jahr</option>
     </select></label>
     <label>Notiz<textarea id="fNote" maxlength="2000"></textarea></label>
+    <label class="chk"><input id="fPriv" type="checkbox"> Privat: nur ich sehe diesen Termin</label>
     <div class="acts">
       <button type="button" class="del" id="fDel" hidden>Löschen</button>
       <button type="button" data-close>Abbrechen</button>
@@ -308,12 +364,27 @@ textarea{min-height:70px;resize:vertical}
       <p class="note" id="bgMsg" style="margin:0"></p>
     </div>
     <div class="sect">
+      <b>Ort für das Wetter</b>
+      <div class="row"><input id="wxQ" placeholder="z. B. Köln" aria-label="Ort suchen"><button type="button" class="btn" id="wxFind">Suchen</button></div>
+      <div id="wxRes" style="display:grid;gap:6px"></div>
+      <p class="note" id="wxCur" style="margin:0"></p>
+    </div>
+    <div class="sect">
       <b>Dieses Gerät</b>
       <label class="chk"><input id="kioskChk" type="checkbox"> Küchen-Bildschirm: startet im Vollbild-Dashboard, dimmt nach</label>
       <label>Dimmen nach<select id="dimAfter"><option value="0">nie</option><option value="120">2 Minuten</option><option value="300">5 Minuten</option><option value="900">15 Minuten</option></select></label>
     </div>
     <div class="sect" id="acct"></div>
     <div class="acts"><button type="button" data-close>Abbrechen</button><button type="submit" class="pri">Speichern</button></div>
+  </form>
+</dialog>
+
+<dialog id="ndlg">
+  <form id="nf">
+    <h2>Notiz</h2>
+    <label>Titel<input id="nTitle" maxlength="80"></label>
+    <label>Text<textarea id="nText" style="min-height:200px" maxlength="10000"></textarea></label>
+    <div class="acts"><button type="button" class="del" id="nDel">Löschen</button><button type="button" data-close>Abbrechen</button><button type="submit" class="pri">Speichern</button></div>
   </form>
 </dialog>
 

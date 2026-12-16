@@ -24,19 +24,20 @@ const PAL = ['#2a9d8f', '#e76f51', '#3a7bd5', '#d62839', '#b45ad6', '#e9a03b', '
 // Hintergründe, solange keine eigenen Bilder hochgeladen sind
 const DEF_BG = ['linear-gradient(135deg,#0f5560,#2a9d8f 45%,#e9c46a)', 'linear-gradient(160deg,#1d3557,#457b9d 50%,#a8dadc)', 'linear-gradient(135deg,#6d3b47,#e76f51 50%,#f4a261)', 'linear-gradient(150deg,#22313f,#3a7bd5 55%,#b45ad6)'];
 
-let members = DEF_MEMBERS, cats = DEF_CATS, events = [], goals = [], logs = [], bgs = [], bgInt = 300;
+let members = DEF_MEMBERS, cats = DEF_CATS, events = [], privEv = [], todos = [], notes = [], goals = [], logs = [], bgs = [], bgInt = 300, place = null;
+const allEv = () => route() === 'kueche' ? events : events.concat(privEv);
 let hidden = new Set(ls.get('fk-hidden', [])), whoF = '', view = new Date(now.getFullYear(), now.getMonth(), 1), sel = TODAY, editId = null, gEdit = null, lGoal = null, lastDeleted = null;
 let mode = 'none'; // none | local | cloud
 let fs = null, auth = null, user = null, HID = null, unsubs = [];
 
 /* ---------- Speicher: lokal oder Firebase ---------- */
 const LOCAL = {
-  load() { const o = ls.get('fk-data', {}); members = o.members || DEF_MEMBERS; cats = o.cats || DEF_CATS; events = o.events || []; bgs = o.bgs || []; bgInt = o.bgInt ?? 300; const g = ls.get('fk-goals', {}); goals = g.goals || []; logs = g.logs || []; },
-  save() { ls.set('fk-data', { members, cats, events, bgs, bgInt }); ls.set('fk-goals', { goals, logs }); }
+  load() { const o = ls.get('fk-data', {}); members = o.members || DEF_MEMBERS; cats = o.cats || DEF_CATS; events = o.events || []; bgs = o.bgs || []; bgInt = o.bgInt ?? 300; place = o.place || null; const g = ls.get('fk-goals', {}); goals = g.goals || []; logs = g.logs || []; privEv = g.privEv || []; todos = g.todos || []; notes = g.notes || []; },
+  save() { ls.set('fk-data', { members, cats, events, bgs, bgInt, place }); ls.set('fk-goals', { goals, logs, privEv, todos, notes }); }
 };
 const P = {
   ev: id => `households/${HID}/events/${id}`, set: () => `households/${HID}/settings/family`, bg: id => `households/${HID}/backgrounds/${id}`,
-  goal: id => `users/${user.uid}/goals/${id}`, log: id => `users/${user.uid}/logs/${id}`
+  goal: id => `users/${user.uid}/goals/${id}`, log: id => `users/${user.uid}/logs/${id}`, pev: id => `users/${user.uid}/events/${id}`, todo: id => `users/${user.uid}/todos/${id}`, note: id => `users/${user.uid}/notes/${id}`
 };
 function put(path, obj) {
   if (mode !== 'cloud') { LOCAL.save(); return; }
@@ -75,14 +76,14 @@ const cat = id => cats.find(c => c.id === id) || cats.find(c => c.id === 'sonst'
 const catId = e => cats.some(c => c.id === e.cat) ? e.cat : 'sonst';
 const visible = e => !hidden.has(catId(e)) && (!whoF || e.who === whoF || e.who === 'all');
 const sortT = (a, b) => (a.allDay ? '' : a.start || '').localeCompare(b.allDay ? '' : b.start || '');
-const allOn = k => events.filter(e => occurs(e, k)).sort(sortT);
+const allOn = k => allEv().filter(e => occurs(e, k)).sort(sortT);
 const onDay = k => allOn(k).filter(visible);
 const timeTxt = e => e.allDay ? 'ganztags' : (e.start || '') + (e.stop ? '–' + e.stop : '');
 const meta = e => [cat(e.cat).name, mem(e.who).name].filter(Boolean).join(' · ');
 
 function itemHtml(e, k, showDate) {
   const c = cat(e.cat), d = parse(k);
-  return `<li><button class="item" data-id="${esc(e.id)}" style="--c:${col(c.color)}"><span class="t">${showDate ? pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' : esc(e.allDay ? 'Ganzt.' : e.start)}</span><span><b>${esc(e.title)}</b><span class="m">${esc(meta(e))}${showDate ? ' · ' + esc(timeTxt(e)) : e.stop && !e.allDay ? ' · bis ' + esc(e.stop) : ''}${e.note ? ' · ' + esc(e.note.slice(0, 120)) : ''}</span></span></button></li>`;
+  return `<li><button class="item" data-id="${esc(e.id)}" style="--c:${col(c.color)}"><span class="t">${showDate ? pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' : esc(e.allDay ? 'Ganzt.' : e.start)}</span><span><b>${esc(e.title)}${e.priv ? '<span class="lock">· privat</span>' : ''}</b><span class="m">${esc(meta(e))}${showDate ? ' · ' + esc(timeTxt(e)) : e.stop && !e.allDay ? ' · bis ' + esc(e.stop) : ''}${e.note ? ' · ' + esc(e.note.slice(0, 120)) : ''}</span></span></button></li>`;
 }
 
 /* ---------- Kopfzeile ---------- */
@@ -133,23 +134,24 @@ function renderDash() {
   const max = Math.max(1, ...Object.values(cnt)), rows = cats.filter(c => cnt[c.id]);
   $('dCats').innerHTML = rows.length ? rows.sort((a, b) => cnt[b.id] - cnt[a.id]).map(c => `<div class="brow" style="--c:${col(c.color)}"><span>${esc(c.name)}</span><span><span class="b" style="width:${cnt[c.id] / max * 100}%"></span></span><span>${cnt[c.id]}</span></div>`).join('') : `<p class="empty">Im ${MON[m]} sind noch keine Termine eingetragen.</p>`;
   const bd = [];
-  for (let i = 0; i < 366 && bd.length < 5; i++) { const k = key(addD(now, i)); for (const e of events) if (catId(e) === 'geb' && occurs(e, k)) bd.push([e, i, k]); }
+  for (let i = 0; i < 366 && bd.length < 5; i++) { const k = key(addD(now, i)); for (const e of allEv()) if (catId(e) === 'geb' && occurs(e, k)) bd.push([e, i, k]); }
   $('dBday').innerHTML = bd.length ? bd.slice(0, 5).map(([e, i, k]) => { const d = parse(k); return `<div class="bday"><span><b>${esc(e.title)}</b><br><span class="note">${d.getDate()}. ${MON[d.getMonth()]}</span></span><span>${i === 0 ? 'heute' : i === 1 ? 'morgen' : 'in ' + i + ' Tagen'}</span></div>`; }).join('') : `<p class="empty">Noch keine Geburtstage. Lege einen Termin mit Kategorie „Geburtstag“ und „Jedes Jahr“ an.</p>`;
   renderGoals();
+  renderWx();
 }
 function tickClock() { const d = new Date(); $('dClock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 
 /* ---------- Ziele ---------- */
 function weekCount(g, off) {
   const s = addD(monday(now), off * 7); let n = 0;
-  for (let i = 0; i < 7; i++) { const k = key(addD(s, i)); for (const e of events) if (occurs(e, k) && catId(e) === g.cat && (!g.who || e.who === g.who || e.who === 'all')) n++; }
+  for (let i = 0; i < 7; i++) { const k = key(addD(s, i)); for (const e of allEv()) if (occurs(e, k) && catId(e) === g.cat && (!g.who || e.who === g.who || e.who === 'all')) n++; }
   return n;
 }
 function kw(d) { const t = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 3 - ((d.getDay() + 6) % 7)); const w1 = new Date(t.getFullYear(), 0, 4); return 1 + Math.round(((t - w1) / 864e5 - 3 + ((w1.getDay() + 6) % 7)) / 7); }
 const glogs = g => logs.filter(l => l.goal === g.id).sort((a, b) => a.date.localeCompare(b.date));
-function renderGoals() {
-  if (!goals.length) { $('dGoals').innerHTML = `<div class="goal"><b>Noch keine Ziele</b><p class="note" style="margin:6px 0 10px">Zum Beispiel „Training 3× pro Woche“ (zählt deine Sport-Termine) oder „Gewicht von 92 auf 85 kg“ mit Verlauf.</p><div class="ga"><button class="pri" data-newgoal="1">Erstes Ziel anlegen</button></div></div>`; return; }
-  $('dGoals').innerHTML = goals.map(g => {
+function renderGoals(tid = 'dGoals') {
+  if (!goals.length) { $(tid).innerHTML = `<div class="goal"><b>Noch keine Ziele</b><p class="note" style="margin:6px 0 10px">Zum Beispiel „Training 3× pro Woche“ (zählt deine Sport-Termine) oder „Gewicht von 92 auf 85 kg“ mit Verlauf.</p><div class="ga"><button class="pri" data-newgoal="1">Erstes Ziel anlegen</button></div></div>`; return; }
+  $(tid).innerHTML = goals.map(g => {
     if (g.kind === 'freq') {
       const c = cat(g.cat), n = weekCount(g, 0), p = Math.min(1, n / g.per), past = [-3, -2, -1, 0].map(o => [o, weekCount(g, o)]), mx = Math.max(g.per, ...past.map(x => x[1]));
       return `<div class="goal" style="--c:${col(c.color)}"><div class="gh"><b>${esc(g.name)}</b><button data-gedit="${esc(g.id)}">Bearbeiten</button></div>
@@ -180,7 +182,7 @@ function drawCharts() {
     svg.innerHTML = `<line x1="${pl}" x2="${W - pr}" y1="${Y(g.target)}" y2="${Y(g.target)}" stroke="#ffc845" stroke-width="2" stroke-dasharray="5 4"/><text x="${pl - 5}" y="${Y(g.target) + 4}" text-anchor="end" font-size="12" fill="currentColor">${num(g.target)}</text>${v1 === g.target ? '' : `<text x="${pl - 5}" y="${Y(v1) + 4}" text-anchor="end" font-size="12" fill="currentColor">${num(v1)}</text>`}<polyline points="${pts}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>${L.map(l => `<circle cx="${X(parse(l.date).getTime())}" cy="${Y(l.value)}" r="3.5" fill="#fff"/>`).join('')}<text x="${pl}" y="${H - 4}" font-size="12" fill="currentColor">${f(x0)}</text><text x="${W - pr}" y="${H - 4}" font-size="12" fill="currentColor" text-anchor="end">${f(x1)}</text>`;
   }
 }
-const chartRO = new ResizeObserver(() => drawCharts()); chartRO.observe($('dGoals'));
+const chartRO = new ResizeObserver(() => drawCharts()); chartRO.observe($('dGoals')); chartRO.observe($('meGoals'));
 
 /* ---------- Hintergründe ---------- */
 let bgIdx = Math.floor(Math.random() * 1000), bgLayer = 0, bgTimer = null, bgShown = '';
@@ -193,7 +195,7 @@ function showBg(force) {
 }
 function startBg() {
   clearInterval(bgTimer); showBg();
-  if (bgInt > 0) bgTimer = setInterval(() => { if (route() !== 'kalender' && !document.hidden) { bgIdx++; showBg(); } }, bgInt * 1000);
+  if (bgInt > 0) bgTimer = setInterval(() => { if (!document.hidden) { bgIdx++; showBg(); } }, bgInt * 1000);
 }
 function compress(file) {
   return new Promise((res, rej) => {
@@ -215,17 +217,17 @@ function compress(file) {
 
 /* ---------- Routing und Küchen-Modus ---------- */
 const kioskDev = () => ls.get('fk-kiosk', false);
-const route = () => location.hash === '#kalender' ? 'kalender' : location.hash === '#kueche' ? 'kueche' : 'uebersicht';
+const route = () => ({ '#kalender': 'kalender', '#kueche': 'kueche', '#persoenlich': 'persoenlich' })[location.hash] || 'uebersicht';
 function render() {
   const v = route();
-  document.body.classList.toggle('photo', v !== 'kalender');
+  document.body.classList.add('photo');
   document.body.classList.toggle('kiosk', v === 'kueche');
-  $('vDash').hidden = v === 'kalender'; $('vCal').hidden = v !== 'kalender';
-  $('htitle').textContent = v === 'kalender' ? 'Kalender' : 'Übersicht';
-  $('tDash').toggleAttribute('aria-current', v !== 'kalender'); $('tCal').toggleAttribute('aria-current', v === 'kalender');
-  if (v === 'kalender') $('tCal').setAttribute('aria-current', 'page'); else $('tDash').setAttribute('aria-current', 'page');
+  $('vDash').hidden = v !== 'uebersicht' && v !== 'kueche'; $('vCal').hidden = v !== 'kalender'; $('vMe').hidden = v !== 'persoenlich';
+  $('htitle').textContent = { kalender: 'Kalender', persoenlich: 'Persönlich' }[v] || 'Übersicht';
+  const tab = { kalender: 'tCal', persoenlich: 'tMe' }[v] || 'tDash';
+  for (const t of ['tDash', 'tCal', 'tMe']) if (t === tab) $(t).setAttribute('aria-current', 'page'); else $(t).removeAttribute('aria-current');
   renderFilters();
-  if (v === 'kalender') renderCal(); else renderDash();
+  if (v === 'kalender') renderCal(); else if (v === 'persoenlich') renderMe(); else renderDash();
 }
 addEventListener('hashchange', () => { render(); idle(); });
 let wakeLock = null;
@@ -247,20 +249,25 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { wa
 setInterval(() => { tickClock(); const n = new Date(); if (key(n) !== TODAY) { const wasSel = sel === TODAY; now = n; TODAY = key(n); if (wasSel) sel = TODAY; render(); } else now = n; }, 20000);
 
 /* ---------- Bearbeiten ---------- */
-function saveEvent(e) { upsert(events, e); render(); put(P.ev(e.id), e); }
-function delEvent(id) { const e = events.find(x => x.id === id); if (!e) return; events = events.filter(x => x.id !== id); lastDeleted = e; render(); toast('„' + e.title + '“ gelöscht', true); rm(P.ev(id)); }
+function saveEvent(e) {
+  const [mine, other] = e.priv ? [privEv, events] : [events, privEv];
+  const wasOther = other.some(x => x.id === e.id);
+  if (wasOther) { other.splice(other.findIndex(x => x.id === e.id), 1); if (mode === 'cloud') rm(e.priv ? P.ev(e.id) : P.pev(e.id)); }
+  upsert(mine, e); render(); put(mode === 'cloud' ? (e.priv ? P.pev(e.id) : P.ev(e.id)) : '', e);
+}
+function delEvent(id) { const e = allEv().find(x => x.id === id) || privEv.find(x => x.id === id); if (!e) return; events = events.filter(x => x.id !== id); privEv = privEv.filter(x => x.id !== id); lastDeleted = e; render(); toast('„' + e.title + '“ gelöscht', true); rm(mode === 'cloud' ? (e.priv ? P.pev(id) : P.ev(id)) : ''); }
 let tt; function toast(msg, undo) { $('tMsg').textContent = msg; $('tUndo').hidden = !undo; $('toast').style.display = 'flex'; clearTimeout(tt); tt = setTimeout(() => $('toast').style.display = 'none', 6000); }
 const opts = (arr, v, blank) => (blank ? `<option value="">${blank}</option>` : '') + arr.map(x => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
 function openForm(ev, date, isNew) {
   editId = ev && !isNew ? ev.id : null; $('fT').textContent = editId ? 'Termin bearbeiten' : 'Neuer Termin'; $('fDel').hidden = !editId;
   $('fCat').innerHTML = opts(cats, ev?.cat || 'sonst'); $('fWho').innerHTML = opts(members, ev?.who || ls.get('fk-me', members[0]?.id));
   $('fTitle').value = ev?.title || ''; $('fDate').value = ev?.date || date || sel; $('fAll').checked = !!ev?.allDay;
-  $('fStart').value = ev?.start || '09:00'; $('fStop').value = ev?.stop || '10:00'; $('fRep').value = ev?.rep || ''; $('fNote').value = ev?.note || '';
+  $('fStart').value = ev?.start || '09:00'; $('fStop').value = ev?.stop || '10:00'; $('fRep').value = ev?.rep || ''; $('fNote').value = ev?.note || ''; $('fPriv').checked = !!ev?.priv;
   $('fTimes').hidden = $('fAll').checked; $('dlg').showModal(); if (!ev) $('fTitle').focus();
 }
 $('f').onsubmit = e => {
-  e.preventDefault(); const old = events.find(x => x.id === editId);
-  const ev = { id: editId || uid('e'), title: $('fTitle').value.trim(), date: $('fDate').value, cat: $('fCat').value, who: $('fWho').value, allDay: $('fAll').checked, start: $('fAll').checked ? '' : $('fStart').value, stop: $('fAll').checked ? '' : $('fStop').value, rep: $('fRep').value, note: $('fNote').value.trim(), created: old?.created || new Date().toISOString(), updated: new Date().toISOString(), by: user?.uid || '' };
+  e.preventDefault(); const old = events.concat(privEv).find(x => x.id === editId);
+  const ev = { id: editId || uid('e'), title: $('fTitle').value.trim(), date: $('fDate').value, cat: $('fCat').value, who: $('fWho').value, allDay: $('fAll').checked, start: $('fAll').checked ? '' : $('fStart').value, stop: $('fAll').checked ? '' : $('fStop').value, rep: $('fRep').value, note: $('fNote').value.trim(), priv: $('fPriv').checked, created: old?.created || new Date().toISOString(), updated: new Date().toISOString(), by: user?.uid || '' };
   if (!ev.title || !ev.date) return;
   ls.set('fk-me', ev.who === 'all' ? ls.get('fk-me', '') : ev.who);
   $('dlg').close(); sel = ev.date; const d = parse(ev.date); view = new Date(d.getFullYear(), d.getMonth(), 1); saveEvent(ev);
@@ -292,7 +299,7 @@ function rowsHtml(arr, list) { return arr.map((m, i) => `<div class="mem"><input
 function renderS() {
   $('slCat').innerHTML = rowsHtml(dCats, 'cats'); $('slMem').innerHTML = rowsHtml(dMem, 'members');
   $('bgList').innerHTML = bgs.length ? bgs.map(b => `<div style="background-image:url('${b.data}')"><button type="button" data-bgdel="${esc(b.id)}" aria-label="Bild entfernen">✕</button></div>`).join('') : '<p class="note" style="margin:0;grid-column:1/-1">Noch keine eigenen Bilder: es laufen Farbverläufe.</p>';
-  $('bgInt').value = String(bgInt); $('kioskChk').checked = kioskDev(); $('dimAfter').value = String(ls.get('fk-dim', 300));
+  $('bgInt').value = String(bgInt); $('wxRes').innerHTML = ''; $('wxQ').value = ''; $('wxCur').textContent = place ? 'Aktuell: ' + place.name : 'Noch kein Ort gewählt.'; $('kioskChk').checked = kioskDev(); $('dimAfter').value = String(ls.get('fk-dim', 300));
   const link = location.origin + location.pathname + '?join=' + HID;
   $('acct').innerHTML = mode === 'cloud'
     ? `<b>Familie und Konto</b><p style="margin:0">Einladungscode für deine Freundin und deinen Sohn:</p><div><span class="code">${esc(HID)}</span></div>
@@ -311,7 +318,8 @@ $('sf').onsubmit = e => {
   cats = c; members = m; bgInt = +$('bgInt').value;
   ls.set('fk-kiosk', $('kioskChk').checked); ls.set('fk-dim', +$('dimAfter').value);
   $('sdlg').close(); render(); startBg(); idle();
-  if (mode === 'cloud') put(P.set(), { members, cats, bgInt }); else LOCAL.save();
+  if (mode === 'cloud') put(P.set(), { members, cats, bgInt, place }); else LOCAL.save();
+  loadWx(true);
   if ($('kioskChk').checked && route() !== 'kueche') location.hash = 'kueche';
 };
 $('bgFile').onchange = async e => {
@@ -355,13 +363,78 @@ $('lf').onsubmit = e => {
   logs.push(l); $('lVal').value = ''; renderLog(); render(); put(mode === 'cloud' ? P.log(l.id) : '', l); toast('Eingetragen');
 };
 
+/* ---------- Persönlich ---------- */
+function renderMe() {
+  const up = [];
+  for (let i = 0; i < 365 && up.length < 15; i++) { const k = key(addD(now, i)); for (const e of privEv) if (occurs(e, k)) up.push([e, k]); }
+  $('meEv').innerHTML = up.length ? up.map(([e, k]) => itemHtml(e, k, true)).join('') : '<li class="empty">Keine privaten Termine. Beim Anlegen eines Termins „Privat“ anhaken.</li>';
+  const ts = [...todos].sort((a, b) => (a.done - b.done) || (a.created || '').localeCompare(b.created || ''));
+  $('meTodo').innerHTML = ts.length ? ts.map(t => `<li class="${t.done ? 'done' : ''}"><button class="ck" data-tdck="${esc(t.id)}" aria-label="${t.done ? 'Wieder öffnen' : 'Erledigt'}">${t.done ? '✓' : ''}</button><span>${esc(t.text)}</span><button data-tddel="${esc(t.id)}" aria-label="Aufgabe löschen">✕</button></li>`).join('') : '<li class="empty" style="display:block">Keine offenen Aufgaben.</li>';
+  const ns = [...notes].sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
+  $('meNotes').innerHTML = ns.length ? ns.map(n => `<button data-note="${esc(n.id)}"><b>${esc(n.title || 'Ohne Titel')}</b><span>${esc(n.text)}</span></button>`).join('') : '<p class="empty" style="grid-column:1/-1">Noch keine Notizen.</p>';
+  renderGoals('meGoals');
+}
+$('tdF').onsubmit = e => { e.preventDefault(); const text = $('tdIn').value.trim(); if (!text) return; const t = { id: uid('t'), text, done: false, created: new Date().toISOString() }; todos.push(t); $('tdIn').value = ''; renderMe(); put(mode === 'cloud' ? P.todo(t.id) : '', t); };
+let nEdit = null;
+function openNote(n) { nEdit = n?.id || null; $('nTitle').value = n?.title || ''; $('nText').value = n?.text || ''; $('nDel').hidden = !n; $('ndlg').showModal(); (n ? $('nText') : $('nTitle')).focus(); }
+$('addNote').onclick = () => openNote(null);
+$('nf').onsubmit = e => { e.preventDefault(); const n = { id: nEdit || uid('n'), title: $('nTitle').value.trim(), text: $('nText').value, updated: new Date().toISOString() }; if (!n.title && !n.text.trim()) { $('ndlg').close(); return; } upsert(notes, n); $('ndlg').close(); renderMe(); put(mode === 'cloud' ? P.note(n.id) : '', n); };
+$('nDel').onclick = () => { const id = nEdit; notes = notes.filter(n => n.id !== id); $('ndlg').close(); renderMe(); rm(mode === 'cloud' ? P.note(id) : ''); };
+
+/* ---------- Wetter (Open-Meteo, ohne Schlüssel) ---------- */
+let wx = ls.get('fk-wx', null), wxResults = [];
+const WXN = c => c === 0 ? ['Klar', 'sun'] : c <= 2 ? ['Heiter', 'part'] : c === 3 ? ['Bedeckt', 'cloud'] : c <= 48 ? ['Nebel', 'fog'] : c <= 57 ? ['Niesel', 'rain'] : c <= 67 ? ['Regen', 'rain'] : c <= 77 ? ['Schnee', 'snow'] : c <= 82 ? ['Schauer', 'rain'] : c <= 86 ? ['Schneeschauer', 'snow'] : ['Gewitter', 'storm'];
+function wxIcon(kind) {
+  const sun = '<circle cx="24" cy="22" r="9" fill="#ffc845"/><g stroke="#ffc845" stroke-width="3" stroke-linecap="round"><path d="M24 5v4M24 35v4M7 22h4M37 22h4M12 10l3 3M33 31l3 3M12 34l3-3M33 13l3-3"/></g>';
+  const cloud = (x = 0, y = 0, f = '#f4f7f8') => `<path transform="translate(${x} ${y})" d="M14 40h22a9 9 0 0 0 0-18 12 12 0 0 0-23 3 8 8 0 0 0 1 15z" fill="${f}"/>`;
+  const drops = '<g stroke="#8fd3ff" stroke-width="3" stroke-linecap="round"><path d="M16 43l-2 4M25 43l-2 4M34 43l-2 4"/></g>';
+  const flakes = '<g fill="#fff"><circle cx="15" cy="45" r="2.2"/><circle cx="25" cy="46" r="2.2"/><circle cx="35" cy="45" r="2.2"/></g>';
+  const body = { sun, part: '<g transform="translate(-4 -6) scale(.8)">' + sun + '</g>' + cloud(2, 2), cloud: cloud(0, 0, '#dfe6e9'), fog: cloud(0, -4, '#dfe6e9') + '<g stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M8 42h32M12 47h26"/></g>', rain: cloud(0, -4, '#dfe6e9') + drops, snow: cloud(0, -4) + flakes, storm: cloud(0, -4, '#b8c4c9') + '<path d="M25 36l-5 8h5l-3 7 8-10h-5l3-5z" fill="#ffc845"/>' }[kind];
+  return `<svg viewBox="0 0 48 50" aria-hidden="true">${body}</svg>`;
+}
+function renderWx() {
+  const el = $('dWx'); if (!el) return;
+  $('wxPlace').textContent = place?.name || '';
+  if (!place) { el.innerHTML = '<p class="empty">Trage in den <button id="wxSet">Einstellungen</button> deinen Ort ein, dann erscheint hier das Wetter.</p>'; $('wxSet').onclick = () => $('openS').click(); return; }
+  if (!wx || wx.place !== place.name) { el.innerHTML = `<p class="note" style="margin:0">${wxErr ? 'Wetter gerade nicht erreichbar.' : 'Lade Wetter …'}</p>`; return; }
+  const c = wx.data.current, d = wx.data.daily, [txt, kind] = WXN(c.weather_code);
+  el.innerHTML = `<div class="wxnow">${wxIcon(kind)}<div><div class="wxt">${Math.round(c.temperature_2m)}°</div><div><b>${txt}</b> · ${Math.round(d.temperature_2m_min[0])}° bis ${Math.round(d.temperature_2m_max[0])}° · Regen ${d.precipitation_probability_max[0] ?? 0}% · Wind ${Math.round(c.wind_speed_10m)} km/h</div></div></div>
+  <div class="wxd">${d.time.slice(1, 6).map((t, i) => { const dd = parse(t), k = WXN(d.weather_code[i + 1]); return `<div><b>${i === 0 ? 'Morgen' : WD[dd.getDay()].slice(0, 2)}</b>${wxIcon(k[1])}<b>${Math.round(d.temperature_2m_max[i + 1])}°</b><small>${Math.round(d.temperature_2m_min[i + 1])}° · ${d.precipitation_probability_max[i + 1] ?? 0}%</small></div>`; }).join('')}</div>`;
+}
+let wxErr = false;
+async function loadWx(force) {
+  if (!place) { renderWx(); return; }
+  if (!force && wx && wx.place === place.name && Date.now() - wx.at < 30 * 60000) { renderWx(); return; }
+  try {
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=6`;
+    const r = await fetch(u); if (!r.ok) throw new Error(r.status);
+    wx = { place: place.name, at: Date.now(), data: await r.json() }; wxErr = false; ls.set('fk-wx', wx);
+  } catch (e) { wxErr = true; }
+  renderWx();
+}
+setInterval(() => loadWx(), 15 * 60000);
+$('wxFind').onclick = async () => {
+  const q = $('wxQ').value.trim(); if (!q) return; $('wxRes').textContent = 'Suche …';
+  try {
+    const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language=de&name=' + encodeURIComponent(q)); const j = await r.json();
+    wxResults = j.results || [];
+    $('wxRes').innerHTML = wxResults.length ? wxResults.map((x, i) => `<button type="button" class="btn" style="text-align:left" data-wxpick="${i}">${esc(x.name)}${x.admin1 ? ', ' + esc(x.admin1) : ''}${x.country ? ' (' + esc(x.country) + ')' : ''}</button>`).join('') : 'Kein Ort gefunden.';
+  } catch (e) { $('wxRes').textContent = 'Ortssuche nicht erreichbar. In der Vorschau in Claude ist das Internet gesperrt, in der installierten App geht es.'; }
+};
+$('wxQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('wxFind').click(); } });
+
 /* ---------- Klicks ---------- */
 document.addEventListener('click', ev => {
   const t = ev.target.closest('button'); if (!t) return; const d = t.dataset;
   if (d.close !== undefined) { t.closest('dialog').close(); return; }
   if (d.k) { sel = d.k; const x = parse(sel); view = new Date(x.getFullYear(), x.getMonth(), 1); if (route() !== 'kalender') location.hash = 'kalender'; else { render(); if (innerWidth <= 900) $('dayT').scrollIntoView({ block: 'start' }); } return; }
   if (d.cf) { hidden.has(d.cf) ? hidden.delete(d.cf) : hidden.add(d.cf); ls.set('fk-hidden', [...hidden]); render(); return; }
-  if (d.id) { openForm(events.find(x => x.id === d.id)); return; }
+  if (d.id) { openForm(events.concat(privEv).find(x => x.id === d.id)); return; }
+  if (d.addpriv) { openForm({ date: TODAY, priv: true, cat: 'sonst' }, null, true); return; }
+  if (d.tdck) { const t2 = todos.find(x => x.id === d.tdck); if (t2) { t2.done = !t2.done; t2.updated = new Date().toISOString(); renderMe(); put(mode === 'cloud' ? P.todo(t2.id) : '', t2); } return; }
+  if (d.tddel) { const id = d.tddel; todos = todos.filter(x => x.id !== id); renderMe(); rm(mode === 'cloud' ? P.todo(id) : ''); return; }
+  if (d.note) { openNote(notes.find(n => n.id === d.note)); return; }
+  if (d.wxpick) { const r = wxResults[+d.wxpick]; place = { name: r.name + (r.admin1 ? ', ' + r.admin1 : ''), lat: r.latitude, lon: r.longitude }; $('wxRes').innerHTML = ''; $('wxCur').textContent = 'Gewählt: ' + place.name + ' (wird beim Speichern übernommen)'; return; }
   if (d.addon) { openForm(null, d.addon); return; }
   if (d.fi) { pendingFound = found[+d.fi]; $('pdlg').close(); openForm(pendingFound, null, true); return; }
   if (d.rm) { (d.rml === 'cats' ? dCats : dMem).splice(+d.rm, 1); renderS(); return; }
@@ -428,14 +501,17 @@ $('hJoin').onclick = async () => {
 
 /* ---------- Start ---------- */
 function stopSubs() { unsubs.forEach(u => u()); unsubs = []; }
-function startLocal() { stopSubs(); mode = 'local'; LOCAL.load(); hideAuth(); render(); startBg(); }
+function startLocal() { stopSubs(); mode = 'local'; LOCAL.load(); hideAuth(); render(); startBg(); loadWx(); }
 function startCloud(hid) {
-  stopSubs(); mode = 'cloud'; HID = hid; events = []; goals = []; logs = []; bgs = []; hideAuth(); render();
+  stopSubs(); mode = 'cloud'; HID = hid; events = []; privEv = []; todos = []; notes = []; goals = []; logs = []; bgs = []; hideAuth(); render();
   const err = e => toast('Verbindung zur Datenbank: ' + (e.code || e.message));
   unsubs.push(onSnapshot(collection(fs, `households/${hid}/events`), s => { events = s.docs.map(d => ({ ...d.data(), id: d.id })); render(); }, err));
-  unsubs.push(onSnapshot(doc(fs, `households/${hid}/settings/family`), s => { if (s.exists()) { const x = s.data(); if (x.members?.length) members = x.members; if (x.cats?.length) cats = x.cats; if (x.bgInt != null && x.bgInt !== bgInt) { bgInt = x.bgInt; startBg(); } render(); } }, err));
+  unsubs.push(onSnapshot(doc(fs, `households/${hid}/settings/family`), s => { if (s.exists()) { const x = s.data(); if (x.members?.length) members = x.members; if (x.cats?.length) cats = x.cats; if (x.bgInt != null && x.bgInt !== bgInt) { bgInt = x.bgInt; startBg(); } if (x.place && x.place.name !== place?.name) { place = x.place; loadWx(true); } render(); } }, err));
   unsubs.push(onSnapshot(collection(fs, `households/${hid}/backgrounds`), s => { bgs = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => (a.created || '').localeCompare(b.created || '')); showBg(); if ($('sdlg').open) renderS(); }, err));
   unsubs.push(onSnapshot(collection(fs, `users/${user.uid}/goals`), s => { goals = s.docs.map(d => ({ ...d.data(), id: d.id })); render(); }, err));
+  unsubs.push(onSnapshot(collection(fs, `users/${user.uid}/events`), s => { privEv = s.docs.map(d => ({ ...d.data(), id: d.id, priv: true })); render(); }, err));
+  unsubs.push(onSnapshot(collection(fs, `users/${user.uid}/todos`), s => { todos = s.docs.map(d => ({ ...d.data(), id: d.id })); render(); }, err));
+  unsubs.push(onSnapshot(collection(fs, `users/${user.uid}/notes`), s => { notes = s.docs.map(d => ({ ...d.data(), id: d.id })); render(); }, err));
   unsubs.push(onSnapshot(collection(fs, `users/${user.uid}/logs`), s => { logs = s.docs.map(d => ({ ...d.data(), id: d.id })); render(); }, err));
 }
 
