@@ -1,0 +1,21 @@
+{
+  "name": "familienkalender",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build": "esbuild src/main.js --bundle --minify --format=esm --target=es2020,safari15 --outfile=docs/app.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "esbuild": "^0.25.0",
+    "firebase": "^13.4.0"
+  },
+  "type": "module"
+}

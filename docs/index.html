@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Familienkalender</title>
+<meta name="description" content="Gemeinsamer Familienkalender mit Kategorien, Übersicht, Zielen und Küchen-Modus.">
+<meta name="theme-color" content="#11535e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kalender">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1e22);--ink:light-dark(#14262b,#e9f2f1);--mut:light-dark(#5d6f73,#9db3b4);--line:light-dark(#e2e9e8,#21393e);--cell:light-dark(#ffffff,#10262b);--soft:light-dark(#f2f7f6,#152e33);--top:light-dark(#11535e,#0a3b43);--acc:#ffc845;--hol:light-dark(#c2410c,#ff9a6b)}
+*{box-sizing:border-box;min-width:0}
+html,body{min-height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--top);color:#fff;padding:max(14px,env(safe-area-inset-top,0px)) max(4vw,16px,env(safe-area-inset-right,0px)) 12px max(4vw,16px,env(safe-area-inset-left,0px));position:relative;z-index:2}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0;font-weight:800;flex:1 1 220px}
+h1 small{display:block;font-size:15px;font-weight:600;opacity:.8;margin-bottom:4px}
+.tabs{display:flex;gap:4px;background:rgba(255,255,255,.12);padding:4px;border-radius:14px}
+.tabs a{color:#fff;text-decoration:none;font-weight:700;padding:0 14px;min-height:40px;display:grid;place-items:center;border-radius:10px}
+.tabs a[aria-current=page]{background:#fff;color:#11535e}
+.hb{min-height:44px;min-width:44px;border-radius:12px;border:0;font-weight:700;padding:0 14px;background:rgba(255,255,255,.14);color:#fff}
+.hb:hover{background:rgba(255,255,255,.24)}
+.add{background:var(--acc);color:#14262b;font-size:17px;padding:0 18px}
+.add:hover{background:#ffd56e}
+.sub2{display:flex;flex-wrap:wrap;gap:8px;max-width:1240px;margin:12px auto 0;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 12px;border-radius:99px;border:2px solid rgba(255,255,255,.35);background:transparent;color:#fff;font-weight:700;font-size:15px}
+.chip i{width:12px;height:12px;border-radius:50%;background:var(--c)}
+.chip[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+.sub2 select{min-height:36px;border-radius:99px;border:2px solid rgba(255,255,255,.35);background:#11535e;color:#fff;padding:0 10px;font-weight:700;font-size:15px}
+.status{font-size:14px;opacity:.85;margin-left:auto}
+.wrap{max-width:1240px;margin:0 auto;padding:18px max(4vw,16px) 40px;position:relative;z-index:1}
+.cal{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px}
+@media(max-width:900px){.cal{grid-template-columns:minmax(0,1fr)}}
+.mh{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.mh h2{flex:1;margin:0;font-size:28px;line-height:1.1}
+.mh button{min-height:44px;min-width:44px;border-radius:12px;border:2px solid var(--line);background:var(--cell);font-weight:800}
+.dow,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.dow div{font-size:13px;font-weight:700;color:var(--mut);padding:0 6px 6px}
+.grid{border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.day{border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--cell);min-height:clamp(64px,12vh,118px);padding:4px 5px;text-align:left;display:flex;flex-direction:column;gap:2px;font-size:13px}
+.day:hover{background:var(--soft)}
+.day.out{color:var(--mut);background:var(--soft)}
+.day .n{font-weight:800;font-size:15px;width:28px;height:28px;display:grid;place-items:center;border-radius:50%}
+.day.today .n{background:#11535e;color:#fff}
+.day.sel{box-shadow:inset 0 0 0 3px var(--acc)}
+.day .h{color:var(--hol);font-weight:700;font-size:12px;line-height:1.2;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ev{display:block;border-radius:6px;padding:1px 6px;background:color-mix(in srgb,var(--c) 22%,transparent);border-left:4px solid var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+.more{color:var(--mut);font-weight:700;font-size:12px}
+.dots{display:none;gap:3px;flex-wrap:wrap}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--c)}
+@media(max-width:600px){.day .ev,.day .more,.day .h{display:none}.dots{display:flex}.day{min-height:54px;align-items:center}.day.hol .n{color:var(--hol)}}
+h2{font-size:24px;line-height:1.1;margin:0 0 4px;font-weight:800}
+h3{font-size:19px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+h3 button{margin-left:auto;min-height:36px;border-radius:10px;border:0;background:rgba(127,127,127,.18);font-weight:700;font-size:14px;padding:0 12px}
+.sub{color:var(--mut);margin:0 0 12px;font-size:15px}
+.list{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.item{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--c) 10%,var(--soft));border:0;border-left:6px solid var(--c);text-align:left;width:100%}
+.item b{display:block;font-size:16px}
+.item .t{font-weight:800;font-size:15px}
+.item .m{color:var(--mut);font-size:14px}
+.empty{color:var(--mut);padding:14px;border:2px dashed var(--line);border-radius:12px;list-style:none;margin:0}
+.empty button{background:none;border:0;color:inherit;text-decoration:underline;font-weight:700;padding:0}
+.search{width:100%;min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--cell);padding:0 12px;font-size:16px;margin-bottom:12px}
+aside h3{margin-top:24px}
+
+/* ---------- Übersicht mit Fotos und Glas ---------- */
+#bg{position:fixed;inset:0;z-index:0;background:#11535e;display:none}
+#bg div{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity 1.6s ease}
+#bg div.on{opacity:1}
+#bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.10),rgba(0,0,0,.38))}
+body.photo{background:#0c1e22;color:#fff}
+body.photo #bg{display:block}
+body.photo header{background:rgba(10,40,46,.35);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);border-bottom:1px solid rgba(255,255,255,.18)}
+.dash{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;align-items:start}
+.col{display:grid;gap:18px}
+@media(max-width:900px){.dash{grid-template-columns:minmax(0,1fr)}}
+.glass{position:relative;border-radius:22px;padding:18px;color:#fff;
+  background:linear-gradient(135deg,rgba(255,255,255,.26),rgba(255,255,255,.08) 55%,rgba(255,255,255,.14));
+  backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);
+  border:1px solid rgba(255,255,255,.38);box-shadow:0 10px 36px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.55);overflow:hidden;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.glass::before{content:"";position:absolute;inset:-40% -60%;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.22) 48%,rgba(255,255,255,.05) 52%,transparent 60%);transform:translateX(-30%);pointer-events:none}
+@media(prefers-reduced-motion:no-preference){.glass::before{animation:shine 9s ease-in-out infinite}}
+@keyframes shine{0%,60%{transform:translateX(-35%)}100%{transform:translateX(35%)}}
+.glass>*{position:relative}
+.glass .item{background:rgba(255,255,255,.14);color:#fff}
+.glass .item .m,.glass .note,.glass .sub{color:rgba(255,255,255,.82)}
+.glass .empty{color:rgba(255,255,255,.85);border-color:rgba(255,255,255,.35)}
+.glass h3 button{background:rgba(255,255,255,.22);color:#fff}
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:start}
+.big{font-size:clamp(64px,10vw,110px);line-height:.9;font-weight:800}
+.clock{font-size:clamp(28px,4vw,44px);font-weight:800;line-height:1;margin-top:10px;display:none}
+.hero .wd{font-weight:800;font-size:20px;margin-top:6px}
+.hero .mo{opacity:.85}
+@media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr)}}
+.wrow{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;border:0;border-bottom:1px solid rgba(255,255,255,.22);text-align:left;background:none;width:100%;color:inherit}
+.wrow:last-child{border-bottom:0}
+.wrow .d{font-weight:800}.wrow .d span{display:block;opacity:.8;font-weight:600;font-size:13px}
+.wrow .es{display:flex;flex-wrap:wrap;gap:6px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.18);font-size:14px;font-weight:700}
+.pill i{width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px rgba(255,255,255,.6)}
+.wrow .no{opacity:.7;font-size:14px}
+.goal{border-radius:16px;padding:12px 14px;margin-bottom:10px;background:rgba(255,255,255,.12)}
+.goal:last-child{margin-bottom:0}
+.goal .gh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.goal .gh b{font-size:17px;flex:1}
+.goal .gh button,.ga button{min-height:36px;border-radius:10px;border:0;background:rgba(255,255,255,.22);color:#fff;font-weight:700;font-size:14px;padding:0 12px}
+.ga button.pri{background:var(--acc);color:#14262b;text-shadow:none}
+.goal .gv{font-size:30px;font-weight:800;line-height:1.1;margin:6px 0 2px}
+.goal .gv small{font-size:15px;font-weight:600;opacity:.85}
+.track{height:12px;border-radius:99px;background:rgba(255,255,255,.2);overflow:hidden;margin:8px 0}
+.track i{display:block;height:100%;background:var(--c);border-radius:99px;box-shadow:0 0 12px var(--c)}
+.mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;align-items:end;height:58px;margin-top:6px}
+.mini div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;font-size:12px;opacity:.85;text-align:center}
+.mini i{display:block;background:var(--c);border-radius:6px 6px 2px 2px;min-height:3px;opacity:.7}
+.mini .ok i{opacity:1}
+.goal svg{width:100%;height:120px;display:block;margin-top:6px}
+.ga{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.brow{display:grid;grid-template-columns:110px minmax(0,1fr) 34px;gap:10px;align-items:center;margin:6px 0;font-size:15px}
+.brow .b{height:14px;border-radius:99px;background:var(--c);display:block}
+.brow span:last-child{font-weight:800;text-align:right}
+.bday{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.22)}
+.bday:last-child{border-bottom:0}
+.bday>span:last-child{font-weight:800;color:var(--acc)}
+
+/* ---------- Küchen-Modus ---------- */
+body.kiosk header{display:none}
+body.kiosk .wrap{max-width:none;padding:max(20px,env(safe-area-inset-top,0px)) 24px 96px}
+body.kiosk .clock{display:block}
+body.kiosk .big{font-size:clamp(90px,11vw,150px)}
+body.kiosk .item b{font-size:19px}
+body.kiosk .pill{font-size:16px}
+body.kiosk #cGoals{display:none}
+.kbar{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));display:none;gap:10px;z-index:5}
+body.kiosk .kbar{display:flex}
+.kbar button{min-height:56px;padding:0 20px;border-radius:16px;font-weight:800;font-size:17px;color:#fff;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.2);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.kbar .add{background:var(--acc);color:#14262b}
+#dim{position:fixed;inset:0;background:#000;opacity:.82;z-index:15;display:none}
+#dim.on{display:block}
+
+/* ---------- Dialoge ---------- */
+dialog{border:0;border-radius:18px;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35);text-shadow:none}
+dialog::backdrop{background:rgba(8,25,29,.55)}
+form{padding:20px;display:grid;gap:12px}
+form h2{margin:0}
+label{display:grid;gap:4px;font-weight:700;font-size:14px}
+input,select,textarea{min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--cell);padding:6px 10px;font-size:16px;font-weight:400}
+textarea{min-height:70px;resize:vertical}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.chk{display:flex;align-items:center;gap:8px;font-weight:700}
+.chk input{min-height:22px;width:22px;height:22px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:4px}
+.acts button,.btn{min-height:44px;padding:0 18px;border-radius:12px;border:2px solid var(--line);background:var(--cell);font-weight:700}
+.acts .pri,.btn.pri{background:#11535e;color:#fff;border-color:#11535e}
+.acts .del{margin-right:auto;color:#c0392b}
+.mem{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center}
+.mem input[type=color]{padding:2px;width:44px}
+.mem button{min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--cell)}
+.dashed{min-height:44px;border-radius:12px;border:2px dashed var(--line);background:none;font-weight:700;display:grid;place-items:center;cursor:pointer}
+.sect{border-top:2px solid var(--line);padding-top:14px;display:grid;gap:10px}
+.sect>b{font-size:17px}
+.bgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.bgs div{position:relative;aspect-ratio:16/10;border-radius:10px;background-size:cover;background-position:center}
+.bgs button{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff}
+.found{display:grid;gap:8px}
+.fitem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--soft);border-left:6px solid var(--c)}
+.fitem .m{color:var(--mut);font-size:14px}
+.fitem button{min-height:40px;border-radius:10px;border:2px solid var(--line);background:var(--cell);font-weight:700;padding:0 12px}
+.logl{display:grid;gap:4px;max-height:200px;overflow:auto}
+.logl div{display:grid;grid-template-columns:minmax(0,1fr) auto 40px;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+.logl button{min-height:36px;border-radius:8px;border:2px solid var(--line);background:var(--cell)}
+.code{font-size:26px;font-weight:800;letter-spacing:.12em;padding:6px 12px;border-radius:10px;background:var(--soft);display:inline-block}
+.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#14262b;color:#fff;padding:10px 16px;border-radius:12px;display:none;gap:12px;align-items:center;z-index:30;max-width:calc(100vw - 32px)}
+.toast button{background:none;border:0;color:var(--acc);font-weight:800;min-height:36px}
+.note{font-size:13px;color:var(--mut)}
+.link{background:none;border:0;padding:0;color:inherit;text-decoration:underline;font-weight:700;min-height:32px}
+.authw{position:fixed;inset:0;z-index:25;overflow:auto;display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-left,0px));background:linear-gradient(160deg,#11535e,#0a3b43 60%,#14262b);color:#fff}
+.authc{width:min(440px,100%);display:grid;gap:14px;border-radius:24px;padding:24px}
+.authc form{padding:0}
+.authc input{color:#14262b;background:#fff;border-color:transparent}
+.authc .acts button{background:rgba(255,255,255,.2);color:#fff;border-color:rgba(255,255,255,.4)}
+.authc .acts .pri,.authc .btn.pri{background:var(--acc);color:#14262b;border-color:var(--acc)}
+.authc .btn{background:rgba(255,255,255,.2);color:#fff;border-color:rgba(255,255,255,.4)}
+.authc .note{color:rgba(255,255,255,.85)}
+@media(prefers-reduced-motion:reduce){#bg div{transition:none}}
+</style>
+</head>
+<body>
+<div id="bg" aria-hidden="true"><div></div><div></div></div>
+<header>
+  <div class="bar">
+    <h1><small>Familienkalender</small><span id="htitle">Übersicht</span></h1>
+    <nav class="tabs" aria-label="Ansicht"><a href="#uebersicht" id="tDash">Übersicht</a><a href="#kalender" id="tCal">Kalender</a></nav>
+    <button class="hb" id="paste">Aus Nachricht</button>
+    <button class="hb add" id="add">+ Termin</button>
+  </div>
+  <div class="sub2" id="filters"></div>
+</header>
+
+<div class="wrap" id="vDash">
+  <div class="dash">
+    <div class="col">
+      <section class="glass hero">
+        <div><div class="big" id="dNum"></div><div class="wd" id="dWd"></div><div class="mo" id="dMo"></div><div class="clock" id="dClock"></div></div>
+        <div><h2>Heute</h2><ul class="list" id="dToday"></ul></div>
+      </section>
+      <section class="glass"><h3>Die nächsten 7 Tage</h3><div id="dWeek"></div></section>
+    </div>
+    <div class="col">
+      <section class="glass" id="cGoals"><h3>Meine Ziele <button id="addGoal">+ Ziel</button></h3><div id="dGoals"></div><p class="note" style="margin:10px 0 0">Ziele und Messwerte sieht nur du.</p></section>
+      <section class="glass"><h3>Nächste Geburtstage</h3><div id="dBday"></div></section>
+      <section class="glass"><h3>Dieser Monat nach Kategorie</h3><div id="dCats"></div></section>
+    </div>
+  </div>
+</div>
+
+<div class="wrap" id="vCal" hidden>
+  <div class="cal">
+    <section aria-label="Monatsansicht">
+      <div class="mh"><h2 id="mon"></h2><button id="prev" aria-label="Voriger Monat">‹</button><button id="today" style="padding:0 12px">Heute</button><button id="next" aria-label="Nächster Monat">›</button></div>
+      <div class="dow"><div>Mo</div><div>Di</div><div>Mi</div><div>Do</div><div>Fr</div><div>Sa</div><div>So</div></div>
+      <div class="grid" id="grid"></div>
+    </section>
+    <aside>
+      <h2 id="dayT">Heute</h2>
+      <p class="sub" id="dayS"></p>
+      <ul class="list" id="dayL"></ul>
+      <h3>Demnächst</h3>
+      <input class="search" id="q" type="search" placeholder="Termine suchen" aria-label="Termine suchen">
+      <ul class="list" id="upL"></ul>
+    </aside>
+  </div>
+</div>
+
+<div class="kbar"><button id="kFull">Vollbild</button><button id="kCal">Kalender</button><button class="add" id="kAdd">+ Termin</button></div>
+<div id="dim"></div>
+
+<dialog id="dlg">
+  <form id="f">
+    <h2 id="fT">Neuer Termin</h2>
+    <label>Was<input id="fTitle" required maxlength="120" placeholder="z. B. Zahnarzt, Elternabend"></label>
+    <div class="row">
+      <label>Datum<input id="fDate" type="date" required></label>
+      <label>Kategorie<select id="fCat"></select></label>
+      <label>Für<select id="fWho"></select></label>
+    </div>
+    <label class="chk"><input id="fAll" type="checkbox"> Ganztägig</label>
+    <div class="row" id="fTimes">
+      <label>Von<input id="fStart" type="time" value="09:00"></label>
+      <label>Bis<input id="fStop" type="time" value="10:00"></label>
+    </div>
+    <label>Wiederholen<select id="fRep">
+      <option value="">Nie</option><option value="w">Jede Woche</option><option value="2w">Alle 2 Wochen</option><option value="m">Jeden Monat</option><option value="y">Jedes Jahr</option>
+    </select></label>
+    <label>Notiz<textarea id="fNote" maxlength="2000"></textarea></label>
+    <div class="acts">
+      <button type="button" class="del" id="fDel" hidden>Löschen</button>
+      <button type="button" data-close>Abbrechen</button>
+      <button type="submit" class="pri">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="pdlg">
+  <form id="pf">
+    <h2>Termin aus Nachricht</h2>
+    <p class="note" style="margin:0">Halte die Nachricht in WhatsApp oder in der Mail gedrückt, kopiere sie und füge sie hier ein. Die App erkennt Datum, Uhrzeit und Art des Termins. Auf Android geht es auch direkt über „Teilen“ und dann „Kalender“.</p>
+    <label>Nachricht<textarea id="pText" style="min-height:140px" placeholder="z. B. Hi Felix, Elternabend ist am Donnerstag um 19:30 in der Aula."></textarea></label>
+    <div class="acts"><button type="button" data-close>Schließen</button><button type="submit" class="pri" id="pGo">Termine erkennen</button></div>
+    <p class="note" id="pMsg" style="margin:0"></p>
+    <div class="found" id="pFound"></div>
+    <div class="acts" id="pAllW" hidden><button type="button" class="pri" id="pAll">Alle speichern</button></div>
+  </form>
+</dialog>
+
+<dialog id="sdlg">
+  <form id="sf">
+    <h2>Einstellungen</h2>
+    <div class="sect" style="border:0;padding:0">
+      <b>Kategorien</b>
+      <div id="slCat" style="display:grid;gap:8px"></div>
+      <button type="button" class="dashed" data-addto="cats">+ Kategorie</button>
+    </div>
+    <div class="sect">
+      <b>Personen</b>
+      <div id="slMem" style="display:grid;gap:8px"></div>
+      <button type="button" class="dashed" data-addto="members">+ Person</button>
+      <p class="note" style="margin:0">Termine einer entfernten Kategorie oder Person bleiben erhalten.</p>
+    </div>
+    <div class="sect">
+      <b>Hintergründe der Übersicht</b>
+      <div class="bgs" id="bgList"></div>
+      <label class="dashed" for="bgFile">+ Bilder hinzufügen<input id="bgFile" type="file" accept="image/*" multiple hidden></label>
+      <label>Bild wechseln<select id="bgInt"><option value="60">jede Minute</option><option value="300">alle 5 Minuten</option><option value="900">alle 15 Minuten</option><option value="3600">jede Stunde</option><option value="0">bei jedem Öffnen</option></select></label>
+      <p class="note" id="bgMsg" style="margin:0"></p>
+    </div>
+    <div class="sect">
+      <b>Dieses Gerät</b>
+      <label class="chk"><input id="kioskChk" type="checkbox"> Küchen-Bildschirm: startet im Vollbild-Dashboard, dimmt nach</label>
+      <label>Dimmen nach<select id="dimAfter"><option value="0">nie</option><option value="120">2 Minuten</option><option value="300">5 Minuten</option><option value="900">15 Minuten</option></select></label>
+    </div>
+    <div class="sect" id="acct"></div>
+    <div class="acts"><button type="button" data-close>Abbrechen</button><button type="submit" class="pri">Speichern</button></div>
+  </form>
+</dialog>
+
+<dialog id="gdlg">
+  <form id="gf">
+    <h2 id="gT">Neues Ziel</h2>
+    <label>Art<select id="gKind"><option value="freq">Häufigkeit pro Woche (z. B. Training)</option><option value="value">Messwert (z. B. Gewicht)</option></select></label>
+    <label>Name<input id="gName" required maxlength="60" placeholder="z. B. Training"></label>
+    <div class="row" id="gFreq">
+      <label>Zählt Termine der Kategorie<select id="gCat"></select></label>
+      <label>Ziel pro Woche<input id="gPer" type="number" min="1" max="21" value="3"></label>
+      <label>Für<select id="gWho"></select></label>
+    </div>
+    <div class="row" id="gVal" hidden>
+      <label>Einheit<input id="gUnit" maxlength="10" value="kg"></label>
+      <label>Startwert<input id="gStart" type="number" step="0.1" inputmode="decimal"></label>
+      <label>Zielwert<input id="gTarget" type="number" step="0.1" inputmode="decimal"></label>
+      <label>Bis (optional)<input id="gUntil" type="date"></label>
+    </div>
+    <div class="acts">
+      <button type="button" class="del" id="gDel" hidden>Löschen</button>
+      <button type="button" data-close>Abbrechen</button>
+      <button type="submit" class="pri">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="ldlg">
+  <form id="lf">
+    <h2 id="lT">Wert eintragen</h2>
+    <div class="row">
+      <label>Datum<input id="lDate" type="date" required></label>
+      <label><span id="lLab">Wert</span><input id="lVal" type="text" inputmode="decimal" required></label>
+    </div>
+    <div class="acts"><button type="button" data-close>Schließen</button><button type="submit" class="pri">Eintragen</button></div>
+    <div class="logl" id="lList"></div>
+  </form>
+</dialog>
+
+<div id="auth" class="authw" hidden>
+  <div class="authc glass">
+    <h1><small>Willkommen beim</small>Familienkalender</h1>
+    <form id="af">
+      <div id="aSetup" hidden><p>Die App ist noch nicht mit einer Datenbank verbunden. Trage die Firebase-Werte in <b>config.js</b> ein (siehe Anleitung).</p></div>
+      <div id="aLogin">
+        <label>E-Mail<input id="aMail" type="email" autocomplete="username" required></label>
+        <label>Passwort<input id="aPw" type="password" autocomplete="current-password" minlength="6" required></label>
+        <div class="acts"><button type="button" id="aReg">Neu registrieren</button><button type="submit" class="pri" id="aGo">Anmelden</button></div>
+        <p class="note" style="margin:0"><button type="button" class="link" id="aReset">Passwort vergessen?</button></p>
+      </div>
+      <div id="aHome" hidden>
+        <p style="margin:0">Angemeldet als <b id="aWho"></b>.</p>
+        <label>Dein Name<input id="hName" maxlength="30" placeholder="z. B. Felix"></label>
+        <button type="button" class="btn pri" id="hNew">Neuen Familienkalender anlegen</button>
+        <p class="note" style="margin:6px 0 0">oder mit dem Einladungscode beitreten:</p>
+        <div class="row"><input id="hCode" placeholder="Einladungscode" autocapitalize="characters" autocomplete="off" aria-label="Einladungscode"><button type="button" class="btn" id="hJoin">Beitreten</button></div>
+        <p class="note" style="margin:0"><button type="button" class="link" id="aOut">Abmelden</button></p>
+      </div>
+      <p class="note" id="aMsg" role="status" style="margin:0"></p>
+    </form>
+    <p class="note" style="margin:0"><button type="button" class="link" id="aDemo">Ohne Konto ausprobieren</button> (Termine bleiben dann nur auf diesem Gerät)</p>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"><span id="tMsg"></span><button id="tUndo">Rückgängig</button></div>
+<script src="config.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
