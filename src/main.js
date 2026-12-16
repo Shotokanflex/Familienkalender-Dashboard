@@ -463,8 +463,7 @@ if (cfg.apiKey && cfg.projectId) {
       else if (!s.metadata.fromCache) { mode = 'none'; showAuth(); }
     }, e => { amsg('Fehler: ' + (e.code || e.message)); showAuth(); });
   });
-} else if (ls.get('fk-demo', false)) startLocal();
-else showAuth();
+} else startLocal(); // noch keine Firebase-Werte: direkt ohne Konto starten
 
 if (shared) setTimeout(() => openPaste(shared), 300);
 if (params.has('neu')) setTimeout(() => openForm(null, TODAY), 300);
