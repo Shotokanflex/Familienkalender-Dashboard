@@ -26,7 +26,7 @@ Läuft ohne Claude: die App liegt auf GitHub Pages, Anmeldung und Daten liegen i
 7. **Authentication → Einstellungen → Autorisierte Domains → Domain hinzufügen**: `DEIN-GITHUB-NAME.github.io`.
 
 ### 2. Veröffentlichen
-Die App liegt im Ordner `docs/`. GitHub Pages: *Settings → Pages → Branch `main`, Ordner `/docs`*. Die Adresse ist dann `https://DEIN-GITHUB-NAME.github.io/familienkalender/`.
+Die App liegt im Ordner `docs/`. GitHub Pages: *Settings → Pages → Branch `main`, Ordner `/docs`*. Die Adresse ist dann `https://DEIN-GITHUB-NAME.github.io/familienkalender-dashboard/`.
 
 ### 3. Auf den Geräten installieren
 - **PC (Chrome oder Edge):** Adresse öffnen, in der Adressleiste auf das Installieren-Symbol klicken. Die App bekommt ein eigenes Fenster und ein Symbol im Startmenü.
@@ -41,7 +41,7 @@ Die App liegt im Ordner `docs/`. GitHub Pages: *Settings → Pages → Branch `m
 ### 5. Küchen-Bildschirm
 Empfohlen: Android-Tablet (11–13 Zoll) an einer Wandhalterung mit Dauerstrom und der App **Fully Kiosk Browser**.
 1. Auf dem Tablet anmelden (eigenes Konto oder eines der Familie) und in **Einstellungen → Dieses Gerät** „Küchen-Bildschirm“ anhaken.
-2. In Fully Kiosk die Start-Adresse `https://DEIN-GITHUB-NAME.github.io/familienkalender/#kueche` eintragen, *Bildschirm anlassen* und ggf. *Bewegungserkennung* einschalten.
+2. In Fully Kiosk die Start-Adresse `https://DEIN-GITHUB-NAME.github.io/familienkalender-dashboard/#kueche` eintragen, *Bildschirm anlassen* und ggf. *Bewegungserkennung* einschalten.
 
 Ohne Fully Kiosk geht es auch mit der installierten App im Vollbild; dann regelt das Tablet selbst, wann der Bildschirm ausgeht.
 
