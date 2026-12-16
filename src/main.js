@@ -24,19 +24,21 @@ const PAL = ['#2a9d8f', '#e76f51', '#3a7bd5', '#d62839', '#b45ad6', '#e9a03b', '
 // Hintergründe, solange keine eigenen Bilder hochgeladen sind
 const DEF_BG = ['linear-gradient(135deg,#0f5560,#2a9d8f 45%,#e9c46a)', 'linear-gradient(160deg,#1d3557,#457b9d 50%,#a8dadc)', 'linear-gradient(135deg,#6d3b47,#e76f51 50%,#f4a261)', 'linear-gradient(150deg,#22313f,#3a7bd5 55%,#b45ad6)'];
 
+let contacts = [];
 let members = DEF_MEMBERS, cats = DEF_CATS, events = [], privEv = [], todos = [], notes = [], goals = [], logs = [], bgs = [], bgInt = 300, place = null;
-const allEv = () => route() === 'kueche' ? events : events.concat(privEv);
+const conEv = () => contacts.filter(c => c.bd && c.bd.d && c.bd.m).map(c => ({ id: 'c_' + c.id, contact: c.id, title: 'Geburtstag ' + c.name, born: c.bd.y || 0, date: (c.bd.y || 1900) + '-' + String(c.bd.m).padStart(2, '0') + '-' + String(c.bd.d).padStart(2, '0'), rep: 'y', allDay: true, cat: 'geb', who: 'all' }));
+const allEv = () => (route() === 'kueche' ? events : events.concat(privEv)).concat(conEv());
 let hidden = new Set(ls.get('fk-hidden', [])), whoF = '', view = new Date(now.getFullYear(), now.getMonth(), 1), sel = TODAY, editId = null, gEdit = null, lGoal = null, lastDeleted = null;
 let mode = 'none'; // none | local | cloud
 let fs = null, auth = null, user = null, HID = null, unsubs = [];
 
 /* ---------- Speicher: lokal oder Firebase ---------- */
 const LOCAL = {
-  load() { const o = ls.get('fk-data', {}); members = o.members || DEF_MEMBERS; cats = o.cats || DEF_CATS; events = o.events || []; bgs = o.bgs || []; bgInt = o.bgInt ?? 300; place = o.place || null; const g = ls.get('fk-goals', {}); goals = g.goals || []; logs = g.logs || []; privEv = g.privEv || []; todos = g.todos || []; notes = g.notes || []; },
-  save() { ls.set('fk-data', { members, cats, events, bgs, bgInt, place }); ls.set('fk-goals', { goals, logs, privEv, todos, notes }); }
+  load() { const o = ls.get('fk-data', {}); contacts = o.contacts || []; members = o.members || DEF_MEMBERS; cats = o.cats || DEF_CATS; events = o.events || []; bgs = o.bgs || []; bgInt = o.bgInt ?? 300; place = o.place || null; const g = ls.get('fk-goals', {}); goals = g.goals || []; logs = g.logs || []; privEv = g.privEv || []; todos = g.todos || []; notes = g.notes || []; },
+  save() { ls.set('fk-data', { members, cats, events, bgs, bgInt, place, contacts }); ls.set('fk-goals', { goals, logs, privEv, todos, notes }); }
 };
 const P = {
-  ev: id => `households/${HID}/events/${id}`, set: () => `households/${HID}/settings/family`, bg: id => `households/${HID}/backgrounds/${id}`,
+  ev: id => `households/${HID}/events/${id}`, con: id => `households/${HID}/contacts/${id}`, set: () => `households/${HID}/settings/family`, bg: id => `households/${HID}/backgrounds/${id}`,
   goal: id => `users/${user.uid}/goals/${id}`, log: id => `users/${user.uid}/logs/${id}`, pev: id => `users/${user.uid}/events/${id}`, todo: id => `users/${user.uid}/todos/${id}`, note: id => `users/${user.uid}/notes/${id}`
 };
 function put(path, obj) {
@@ -83,7 +85,7 @@ const meta = e => [cat(e.cat).name, mem(e.who).name].filter(Boolean).join(' · '
 
 function itemHtml(e, k, showDate) {
   const c = cat(e.cat), d = parse(k);
-  return `<li><button class="item" data-id="${esc(e.id)}" style="--c:${col(c.color)}"><span class="t">${showDate ? pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' : esc(e.allDay ? 'Ganzt.' : e.start)}</span><span><b>${esc(e.title)}${e.priv ? '<span class="lock">· privat</span>' : ''}</b><span class="m">${esc(meta(e))}${showDate ? ' · ' + esc(timeTxt(e)) : e.stop && !e.allDay ? ' · bis ' + esc(e.stop) : ''}${e.note ? ' · ' + esc(e.note.slice(0, 120)) : ''}</span></span></button></li>`;
+  return `<li><button class="item" data-id="${esc(e.id)}" style="--c:${col(c.color)}"><span class="t">${showDate ? pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' : esc(e.allDay ? 'Ganzt.' : e.start)}</span><span><b>${esc(e.title)}${e.born && +k.slice(0, 4) > e.born ? ' (' + (+k.slice(0, 4) - e.born) + ')' : ''}${e.priv ? '<span class="lock">· privat</span>' : ''}</b><span class="m">${esc(meta(e))}${showDate ? ' · ' + esc(timeTxt(e)) : e.stop && !e.allDay ? ' · bis ' + esc(e.stop) : ''}${e.note ? ' · ' + esc(e.note.slice(0, 120)) : ''}</span></span></button></li>`;
 }
 
 /* ---------- Kopfzeile ---------- */
@@ -135,7 +137,7 @@ function renderDash() {
   $('dCats').innerHTML = rows.length ? rows.sort((a, b) => cnt[b.id] - cnt[a.id]).map(c => `<div class="brow" style="--c:${col(c.color)}"><span>${esc(c.name)}</span><span><span class="b" style="width:${cnt[c.id] / max * 100}%"></span></span><span>${cnt[c.id]}</span></div>`).join('') : `<p class="empty">Im ${MON[m]} sind noch keine Termine eingetragen.</p>`;
   const bd = [];
   for (let i = 0; i < 366 && bd.length < 5; i++) { const k = key(addD(now, i)); for (const e of allEv()) if (catId(e) === 'geb' && occurs(e, k)) bd.push([e, i, k]); }
-  $('dBday').innerHTML = bd.length ? bd.slice(0, 5).map(([e, i, k]) => { const d = parse(k); return `<div class="bday"><span><b>${esc(e.title)}</b><br><span class="note">${d.getDate()}. ${MON[d.getMonth()]}</span></span><span>${i === 0 ? 'heute' : i === 1 ? 'morgen' : 'in ' + i + ' Tagen'}</span></div>`; }).join('') : `<p class="empty">Noch keine Geburtstage. Lege einen Termin mit Kategorie „Geburtstag“ und „Jedes Jahr“ an.</p>`;
+  $('dBday').innerHTML = bd.length ? bd.slice(0, 5).map(([e, i, k]) => { const d = parse(k); return `<div class="bday"><span><b>${esc(e.title)}${e.born ? ' (wird ' + (d.getFullYear() - e.born) + ')' : ''}</b><br><span class="note">${d.getDate()}. ${MON[d.getMonth()]}</span></span><span>${i === 0 ? 'heute' : i === 1 ? 'morgen' : 'in ' + i + ' Tagen'}</span></div>`; }).join('') : `<p class="empty">Noch keine Geburtstage. Lege einen Termin mit Kategorie „Geburtstag“ und „Jedes Jahr“ an.</p>`;
   renderGoals();
   renderWx();
 }
@@ -217,17 +219,17 @@ function compress(file) {
 
 /* ---------- Routing und Küchen-Modus ---------- */
 const kioskDev = () => ls.get('fk-kiosk', false);
-const route = () => ({ '#kalender': 'kalender', '#kueche': 'kueche', '#persoenlich': 'persoenlich' })[location.hash] || 'uebersicht';
+const route = () => ({ '#kalender': 'kalender', '#kueche': 'kueche', '#persoenlich': 'persoenlich', '#kontakte': 'kontakte' })[location.hash] || 'uebersicht';
 function render() {
   const v = route();
   document.body.classList.add('photo');
   document.body.classList.toggle('kiosk', v === 'kueche');
-  $('vDash').hidden = v !== 'uebersicht' && v !== 'kueche'; $('vCal').hidden = v !== 'kalender'; $('vMe').hidden = v !== 'persoenlich';
-  $('htitle').textContent = { kalender: 'Kalender', persoenlich: 'Persönlich' }[v] || 'Übersicht';
-  const tab = { kalender: 'tCal', persoenlich: 'tMe' }[v] || 'tDash';
-  for (const t of ['tDash', 'tCal', 'tMe']) if (t === tab) $(t).setAttribute('aria-current', 'page'); else $(t).removeAttribute('aria-current');
+  $('vDash').hidden = v !== 'uebersicht' && v !== 'kueche'; $('vCal').hidden = v !== 'kalender'; $('vMe').hidden = v !== 'persoenlich'; $('vCon').hidden = v !== 'kontakte';
+  $('htitle').textContent = { kalender: 'Kalender', persoenlich: 'Persönlich', kontakte: 'Kontakte' }[v] || 'Übersicht';
+  const tab = { kalender: 'tCal', persoenlich: 'tMe', kontakte: 'tCon' }[v] || 'tDash';
+  for (const t of ['tDash', 'tCal', 'tMe', 'tCon']) if (t === tab) $(t).setAttribute('aria-current', 'page'); else $(t).removeAttribute('aria-current');
   renderFilters();
-  if (v === 'kalender') renderCal(); else if (v === 'persoenlich') renderMe(); else renderDash();
+  if (v === 'kalender') renderCal(); else if (v === 'persoenlich') renderMe(); else if (v === 'kontakte') renderCon(); else renderDash();
 }
 addEventListener('hashchange', () => { render(); idle(); });
 let wakeLock = null;
@@ -381,6 +383,43 @@ $('addNote').onclick = () => openNote(null);
 $('nf').onsubmit = e => { e.preventDefault(); const n = { id: nEdit || uid('n'), title: $('nTitle').value.trim(), text: $('nText').value, updated: new Date().toISOString() }; if (!n.title && !n.text.trim()) { $('ndlg').close(); return; } upsert(notes, n); $('ndlg').close(); renderMe(); put(mode === 'cloud' ? P.note(n.id) : '', n); };
 $('nDel').onclick = () => { const id = nEdit; notes = notes.filter(n => n.id !== id); $('ndlg').close(); renderMe(); rm(mode === 'cloud' ? P.note(id) : ''); };
 
+/* ---------- Kontakte ---------- */
+const MONS = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sep.', 'Okt.', 'Nov.', 'Dez.'];
+function nextBday(c) { if (!c.bd?.d || !c.bd?.m) return null; let d = new Date(now.getFullYear(), c.bd.m - 1, c.bd.d); if (key(d) < TODAY) d = new Date(now.getFullYear() + 1, c.bd.m - 1, c.bd.d); return d; }
+function renderCon() {
+  const q = $('cq').value.trim().toLowerCase();
+  const list = contacts.filter(c => !q || [c.name, c.tel, c.mail, c.adr, c.note, c.grp].join(' ').toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  if (!list.length) { $('conL').innerHTML = `<p class="empty" style="grid-column:1/-1">${q ? 'Kein Kontakt gefunden.' : 'Noch keine Kontakte. Leg den ersten mit „+ Kontakt“ an.'}</p>`; return; }
+  let h = '', last = '';
+  for (const c of list) {
+    const L = (c.name[0] || '#').toUpperCase(); if (L !== last) { h += `<h4>${esc(L)}</h4>`; last = L; }
+    const nb = nextBday(c), days = nb ? Math.round((nb - parse(TODAY)) / 864e5) : null;
+    const ini = c.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    h += `<button class="con" data-con="${esc(c.id)}"><span class="av">${esc(ini)}</span><span><b>${esc(c.name)}</b><span class="m">${esc([c.grp, c.tel].filter(Boolean).join(' · '))}</span>${nb ? `<span class="m bd">${c.bd.d}. ${MONS[c.bd.m - 1]}${c.bd.y ? ' ' + c.bd.y : ''} · ${days === 0 ? 'heute Geburtstag' : days === 1 ? 'morgen Geburtstag' : 'in ' + days + ' Tagen'}${c.bd.y ? ', wird ' + (nb.getFullYear() - c.bd.y) : ''}</span>` : ''}</span></button>`;
+  }
+  $('conL').innerHTML = h;
+}
+$('cq').oninput = renderCon;
+$('cD').innerHTML = '<option value="">–</option>' + Array.from({ length: 31 }, (_, i) => `<option>${i + 1}</option>`).join('');
+$('cM').innerHTML = '<option value="">–</option>' + MON.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('');
+let cEdit = null;
+function openCon(c) {
+  cEdit = c?.id || null; $('cT').textContent = c ? 'Kontakt bearbeiten' : 'Neuer Kontakt'; $('cDel').hidden = !c;
+  $('cName').value = c?.name || ''; $('cTel').value = c?.tel || ''; $('cMail').value = c?.mail || ''; $('cAdr').value = c?.adr || '';
+  $('cD').value = c?.bd?.d || ''; $('cM').value = c?.bd?.m || ''; $('cY').value = c?.bd?.y || ''; $('cG').value = c?.grp || 'Familie'; $('cNote').value = c?.note || '';
+  $('cdlg').showModal(); if (!c) $('cName').focus();
+}
+$('addCon').onclick = () => openCon(null);
+$('cf').onsubmit = e => {
+  e.preventDefault(); const name = $('cName').value.trim(); if (!name) return;
+  const d = +$('cD').value, m = +$('cM').value, y = +$('cY').value;
+  if ((d && !m) || (m && !d)) { toast('Für den Geburtstag bitte Tag und Monat wählen.'); return; }
+  if (d && new Date(2000, m - 1, d).getMonth() !== m - 1) { toast('Diesen Tag gibt es in dem Monat nicht.'); return; }
+  const c = { id: cEdit || uid('k'), name, tel: $('cTel').value.trim(), mail: $('cMail').value.trim(), adr: $('cAdr').value.trim(), grp: $('cG').value, note: $('cNote').value.trim(), bd: d ? { d, m, y: y >= 1900 && y <= now.getFullYear() ? y : 0 } : null, updated: new Date().toISOString() };
+  upsert(contacts, c); $('cdlg').close(); render(); put(mode === 'cloud' ? P.con(c.id) : '', c);
+};
+$('cDel').onclick = () => { const id = cEdit; contacts = contacts.filter(c => c.id !== id); $('cdlg').close(); render(); rm(mode === 'cloud' ? P.con(id) : ''); toast('Kontakt gelöscht'); };
+
 /* ---------- Wetter (Open-Meteo, ohne Schlüssel) ---------- */
 let wx = ls.get('fk-wx', null), wxResults = [];
 const WXN = c => c === 0 ? ['Klar', 'sun'] : c <= 2 ? ['Heiter', 'part'] : c === 3 ? ['Bedeckt', 'cloud'] : c <= 48 ? ['Nebel', 'fog'] : c <= 57 ? ['Niesel', 'rain'] : c <= 67 ? ['Regen', 'rain'] : c <= 77 ? ['Schnee', 'snow'] : c <= 82 ? ['Schauer', 'rain'] : c <= 86 ? ['Schneeschauer', 'snow'] : ['Gewitter', 'storm'];
@@ -429,6 +468,8 @@ document.addEventListener('click', ev => {
   if (d.close !== undefined) { t.closest('dialog').close(); return; }
   if (d.k) { sel = d.k; const x = parse(sel); view = new Date(x.getFullYear(), x.getMonth(), 1); if (route() !== 'kalender') location.hash = 'kalender'; else { render(); if (innerWidth <= 900) $('dayT').scrollIntoView({ block: 'start' }); } return; }
   if (d.cf) { hidden.has(d.cf) ? hidden.delete(d.cf) : hidden.add(d.cf); ls.set('fk-hidden', [...hidden]); render(); return; }
+  if (d.id && d.id.startsWith('c_')) { openCon(contacts.find(c => c.id === d.id.slice(2))); return; }
+  if (d.con) { openCon(contacts.find(c => c.id === d.con)); return; }
   if (d.id) { openForm(events.concat(privEv).find(x => x.id === d.id)); return; }
   if (d.addpriv) { openForm({ date: TODAY, priv: true, cat: 'sonst' }, null, true); return; }
   if (d.tdck) { const t2 = todos.find(x => x.id === d.tdck); if (t2) { t2.done = !t2.done; t2.updated = new Date().toISOString(); renderMe(); put(mode === 'cloud' ? P.todo(t2.id) : '', t2); } return; }
@@ -503,12 +544,13 @@ $('hJoin').onclick = async () => {
 function stopSubs() { unsubs.forEach(u => u()); unsubs = []; }
 function startLocal() { stopSubs(); mode = 'local'; LOCAL.load(); hideAuth(); render(); startBg(); loadWx(); }
 function startCloud(hid) {
-  stopSubs(); mode = 'cloud'; HID = hid; events = []; privEv = []; todos = []; notes = []; goals = []; logs = []; bgs = []; hideAuth(); render();
+  stopSubs(); mode = 'cloud'; HID = hid; events = []; contacts = []; privEv = []; todos = []; notes = []; goals = []; logs = []; bgs = []; hideAuth(); render();
   const err = e => toast('Verbindung zur Datenbank: ' + (e.code || e.message));
   unsubs.push(onSnapshot(collection(fs, `households/${hid}/events`), s => { events = s.docs.map(d => ({ ...d.data(), id: d.id })); render(); }, err));
   unsubs.push(onSnapshot(doc(fs, `households/${hid}/settings/family`), s => { if (s.exists()) { const x = s.data(); if (x.members?.length) members = x.members; if (x.cats?.length) cats = x.cats; if (x.bgInt != null && x.bgInt !== bgInt) { bgInt = x.bgInt; startBg(); } if (x.place && x.place.name !== place?.name) { place = x.place; loadWx(true); } render(); } }, err));
   unsubs.push(onSnapshot(collection(fs, `households/${hid}/backgrounds`), s => { bgs = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => (a.created || '').localeCompare(b.created || '')); showBg(); if ($('sdlg').open) renderS(); }, err));
   unsubs.push(onSnapshot(collection(fs, `users/${user.uid}/goals`), s => { goals = s.docs.map(d => ({ ...d.data(), id: d.id })); render(); }, err));
+  unsubs.push(onSnapshot(collection(fs, `households/${hid}/contacts`), s => { contacts = s.docs.map(d => ({ ...d.data(), id: d.id })); render(); }, err));
   unsubs.push(onSnapshot(collection(fs, `users/${user.uid}/events`), s => { privEv = s.docs.map(d => ({ ...d.data(), id: d.id, priv: true })); render(); }, err));
   unsubs.push(onSnapshot(collection(fs, `users/${user.uid}/todos`), s => { todos = s.docs.map(d => ({ ...d.data(), id: d.id })); render(); }, err));
   unsubs.push(onSnapshot(collection(fs, `users/${user.uid}/notes`), s => { notes = s.docs.map(d => ({ ...d.data(), id: d.id })); render(); }, err));

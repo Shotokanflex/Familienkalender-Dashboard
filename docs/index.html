@@ -235,6 +235,14 @@ body.photo .search::placeholder{color:rgba(255,255,255,.75)}
 .notes button{text-align:left;border:0;border-radius:14px;padding:12px;background:rgba(255,255,255,.16);color:#fff;min-height:96px;display:flex;flex-direction:column;gap:4px;overflow:hidden}
 .notes b{font-size:16px}
 .notes span{font-size:14px;opacity:.85;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+/* ---------- Kontakte ---------- */
+.cons{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.cons h4{grid-column:1/-1;margin:8px 0 0;font-size:15px;opacity:.85}
+.con{display:grid;grid-template-columns:48px minmax(0,1fr);gap:12px;align-items:center;text-align:left;border:0;border-radius:16px;padding:12px;background:rgba(255,255,255,.14);color:#fff;width:100%}
+.con .av{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:18px;background:rgba(255,255,255,.25)}
+.con b{display:block;font-size:17px}
+.con .m{font-size:14px;opacity:.85;display:block}
+.con .bd{color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
@@ -242,7 +250,7 @@ body.photo .search::placeholder{color:rgba(255,255,255,.75)}
 <header>
   <div class="bar">
     <h1><small>Familienkalender</small><span id="htitle">Übersicht</span></h1>
-    <nav class="tabs" aria-label="Ansicht"><a href="#uebersicht" id="tDash">Übersicht</a><a href="#kalender" id="tCal">Kalender</a><a href="#persoenlich" id="tMe">Persönlich</a></nav>
+    <nav class="tabs" aria-label="Ansicht"><a href="#uebersicht" id="tDash">Übersicht</a><a href="#kalender" id="tCal">Kalender</a><a href="#persoenlich" id="tMe">Persönlich</a><a href="#kontakte" id="tCon">Kontakte</a></nav>
     <button class="hb" id="paste">Aus Nachricht</button>
     <button class="hb add" id="add">+ Termin</button>
   </div>
@@ -298,6 +306,15 @@ body.photo .search::placeholder{color:rgba(255,255,255,.75)}
       <section class="glass"><h3>Meine Ziele</h3><div id="meGoals"></div></section>
     </div>
   </div>
+</div>
+
+<div class="wrap" id="vCon" hidden>
+  <section class="glass">
+    <h3>Kontakte <button id="addCon">+ Kontakt</button></h3>
+    <input class="search" id="cq" type="search" placeholder="Kontakte suchen" aria-label="Kontakte suchen">
+    <div class="cons" id="conL"></div>
+    <p class="note" style="margin:12px 0 0">Die Kontakte teilt ihr in der Familie. Geburtstage erscheinen automatisch jedes Jahr im Kalender.</p>
+  </section>
 </div>
 
 <div class="kbar"><button id="kFull">Vollbild</button><button id="kCal">Kalender</button><button class="add" id="kAdd">+ Termin</button></div>
@@ -376,6 +393,26 @@ body.photo .search::placeholder{color:rgba(255,255,255,.75)}
     </div>
     <div class="sect" id="acct"></div>
     <div class="acts"><button type="button" data-close>Abbrechen</button><button type="submit" class="pri">Speichern</button></div>
+  </form>
+</dialog>
+
+<dialog id="cdlg">
+  <form id="cf">
+    <h2 id="cT">Neuer Kontakt</h2>
+    <label>Name<input id="cName" required maxlength="80" placeholder="z. B. Oma Helga"></label>
+    <div class="row">
+      <label>Telefon<input id="cTel" type="tel" maxlength="40" autocomplete="off"></label>
+      <label>E-Mail<input id="cMail" type="email" maxlength="120" autocomplete="off"></label>
+    </div>
+    <label>Adresse<input id="cAdr" maxlength="200" autocomplete="off"></label>
+    <div class="row">
+      <label>Geburtstag: Tag<select id="cD"></select></label>
+      <label>Monat<select id="cM"></select></label>
+      <label>Jahr (optional)<input id="cY" type="number" min="1900" max="2100" inputmode="numeric" placeholder="z. B. 1958"></label>
+    </div>
+    <label>Gruppe<select id="cG"><option>Familie</option><option>Freunde</option><option>Arbeit</option><option>Schule/Kita</option><option>Ärzte</option><option>Sonstige</option></select></label>
+    <label>Notiz<textarea id="cNote" maxlength="2000" placeholder="z. B. Geschenkideen, Kleidergröße"></textarea></label>
+    <div class="acts"><button type="button" class="del" id="cDel">Löschen</button><button type="button" data-close>Abbrechen</button><button type="submit" class="pri">Speichern</button></div>
   </form>
 </dialog>
 
