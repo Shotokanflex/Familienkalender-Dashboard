@@ -1,5 +1,5 @@
 // Offline-Speicher für die App-Dateien. Bei jeder neuen Version VERSION erhöhen.
-const VERSION = 'fk-5';
+const VERSION = 'fk-6';
 const SHELL = ['./', 'index.html', 'app.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

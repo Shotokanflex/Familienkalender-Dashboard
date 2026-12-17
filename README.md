@@ -36,9 +36,9 @@ Die App liegt im Ordner `docs/`. GitHub Pages: *Settings → Pages → Branch `m
 - **iPhone/iPad:** Adresse in **Safari** öffnen → Teilen-Knopf → **Zum Home-Bildschirm**.
 - **Samsung/Android:** Adresse in **Chrome** öffnen → Menü ⋮ → **App installieren**. Danach erscheint „Kalender“ auch im Teilen-Menü von WhatsApp.
 
-### 4. Familie verbinden
+### 4. Familie verbinden (Felix, Lara, Lion)
 1. Die erste Person registriert sich und tippt **Neuen Familienkalender anlegen**.
-2. In **Einstellungen** steht ein Einladungscode, mit **Einladung senden** geht er per WhatsApp raus.
+2. Bei „Wer bist du?“ wählt jede Person ihren Namen. In **Einstellungen** steht ein Einladungscode, mit **Einladung senden** geht er per WhatsApp raus.
 3. Alle anderen registrieren sich mit eigener E-Mail und tippen den Code bei **Beitreten** ein (oder öffnen den Einladungslink).
 
 ### 5. Küchen-Bildschirm

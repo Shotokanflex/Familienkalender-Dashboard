@@ -243,6 +243,11 @@ body.photo .search::placeholder{color:rgba(255,255,255,.75)}
 .con b{display:block;font-size:17px}
 .con .m{font-size:14px;opacity:.85;display:block}
 .con .bd{color:var(--acc);font-weight:700}
+.seg{display:flex;gap:4px;background:rgba(255,255,255,.12);padding:4px;border-radius:99px;flex-wrap:wrap}
+.seg button{min-height:36px;border-radius:99px;border:0;background:none;color:#fff;font-weight:700;padding:0 14px;display:inline-flex;align-items:center;gap:6px}
+.seg button i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.seg button[aria-pressed=true]{background:#fff;color:#11535e}
+.ev .who{font-weight:800;opacity:.85}
 </style>
 </head>
 <body>
@@ -296,7 +301,7 @@ body.photo .search::placeholder{color:rgba(255,255,255,.75)}
 <div class="wrap" id="vMe" hidden>
   <div class="dash">
     <div class="col">
-      <section class="glass"><h3>Meine privaten Termine <button data-addpriv="1">+ Termin</button></h3><ul class="list" id="meEv"></ul><p class="note" style="margin:10px 0 0">Nur du siehst diese Termine, auch im gemeinsamen Kalender.</p></section>
+      <section class="glass"><h3 id="meEvT">Mein Kalender <button data-addmine="1">+ Termin</button></h3><ul class="list" id="meEv"></ul><p class="note" style="margin:10px 0 0">Deine Termine und die der ganzen Familie. Alles hier erscheint auch im Familienkalender, außer Termine mit „Privat“.</p><div class="acts" style="justify-content:flex-start"><button type="button" class="btn" id="meCal">Meinen Kalender als Monat zeigen</button></div></section>
       <section class="glass"><h3>Aufgaben</h3>
         <form id="tdF" class="todoadd"><input id="tdIn" maxlength="200" placeholder="Neue Aufgabe, z. B. Geschenk für Oma kaufen" aria-label="Neue Aufgabe"><button class="btn pri" type="submit">+</button></form>
         <ul class="todos" id="meTodo"></ul></section>
@@ -388,6 +393,7 @@ body.photo .search::placeholder{color:rgba(255,255,255,.75)}
     </div>
     <div class="sect">
       <b>Dieses Gerät</b>
+      <label>Ich bin<select id="meSel"></select></label>
       <label class="chk"><input id="kioskChk" type="checkbox"> Küchen-Bildschirm: startet im Vollbild-Dashboard, dimmt nach</label>
       <label>Dimmen nach<select id="dimAfter"><option value="0">nie</option><option value="120">2 Minuten</option><option value="300">5 Minuten</option><option value="900">15 Minuten</option></select></label>
     </div>
@@ -474,7 +480,7 @@ body.photo .search::placeholder{color:rgba(255,255,255,.75)}
       </div>
       <div id="aHome" hidden>
         <p style="margin:0">Angemeldet als <b id="aWho"></b>.</p>
-        <label>Dein Name<input id="hName" maxlength="30" placeholder="z. B. Felix"></label>
+        <label>Wer bist du?<select id="hName"><option value="m1">Felix</option><option value="m2">Lara</option><option value="m3">Lion</option></select></label>
         <button type="button" class="btn pri" id="hNew">Neuen Familienkalender anlegen</button>
         <p class="note" style="margin:6px 0 0">oder mit dem Einladungscode beitreten:</p>
         <div class="row"><input id="hCode" placeholder="Einladungscode" autocapitalize="characters" autocomplete="off" aria-label="Einladungscode"><button type="button" class="btn" id="hJoin">Beitreten</button></div>
